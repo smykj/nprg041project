@@ -89,12 +89,12 @@ struct ComputeUnit {
     auto width = FreeImage_GetWidth(img.get());
     for (auto &&pixel : region) {
       color_t result = pixel.GetColor();
-      if (result[0] > 1 || result[2] > 1 || result[1] > 1) {
-        ++counter;
-      }
-      uint8_t red = std::floor(std::min(result[0], 1.0) * 255);
-      uint8_t green = std::floor(std::min(result[1], 1.0) * 255);
-      uint8_t blue = std::floor(std::min(result[2], 1.0) * 255);
+      // if (result[0] > 1 || result[2] > 1 || result[1] > 1) {
+      // ++counter;
+      // }
+      uint8_t red = std::floor(std::clamp(result[0], 0.0, 1.0) * 255);
+      uint8_t green = std::floor(std::clamp(result[1], 0.0, 1.0) * 255);
+      uint8_t blue = std::floor(std::clamp(result[2], 0.0, 1.0) * 255);
       RGBQUAD colour{
           .rgbBlue = blue, .rgbGreen = green, .rgbRed = red, .rgbReserved = 0};
       FreeImage_SetPixelColor(img.get(), pixel.center_offset.x + (width / 2),
@@ -116,8 +116,7 @@ struct Camera {
       : position(position), direction(direction), up(up),
         screen_dimensions(screen_dimensions), fov(fov * (3.14159 / 180)) {}
 
-  std::shared_ptr<FIBITMAP> Raycast(
-      const SceneHierarchy &scene_hierarchy) { // todo return some form of image
+  std::shared_ptr<FIBITMAP> Raycast(const SceneHierarchy &scene_hierarchy) {
     mat4d_t rotation = mat4d_t::axis_angle(up, fov / 2);
     vector_t dir_rotated_l = direction * rotation;
     dir_rotated_l.normalize();
@@ -157,9 +156,8 @@ struct Camera {
     pool.reserve(poolsize);
     std::mutex popmtx;
     auto parapop = [&]() -> std::optional<ComputeUnit> {
-      popmtx.lock();
+      const std::lock_guard<std::mutex> lock(popmtx);
       if (cu.size() == 0) {
-        popmtx.unlock();
         return {};
       }
       ComputeUnit item = cu.front();
@@ -167,7 +165,6 @@ struct Camera {
       std::cout << "\r"
                 << std::ceil(100 - ((float)cu.size() * 100 / (float)all))
                 << "%       ";
-      popmtx.unlock();
       return item;
     };
 

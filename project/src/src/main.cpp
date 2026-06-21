@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
   if (argc != 2) {
     std::cout << "wrong amount of arguments, provide name of config file\n";
   }
-  std::vector<std::shared_ptr<BRDF>> brdfs;
+  std::vector<std::unique_ptr<BRDF>> brdfs;
   std::vector<Light> lights;
   Camera cam = Camera();
   SceneHierarchy scene_hierarchy = SceneHierarchy();
@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
 
   auto phongs = config.children("phong_material");
   for (auto &&phong : phongs) {
-    std::shared_ptr<Phong> pm = std::make_shared<Phong>(Phong());
+    std::unique_ptr<Phong> pm = std::make_unique<Phong>(Phong());
     pm->ambient_coefficient = std::stod(phong.attribute("amb_coef").value());
     pm->diffuse_coefficient = std::stod(phong.attribute("dif_coef").value());
     pm->specular_coefficient = std::stod(phong.attribute("spec_coef").value());
@@ -64,12 +64,12 @@ int main(int argc, char **argv) {
     pm->transparency = std::stod(phong.attribute("transparency").value());
     pm->SetRefractionIndex(std::stod(phong.attribute("refr_index").value()));
     brdfs.resize(std::max(brdfs.size(), id) + 1);
-    brdfs[id] = pm;
+    brdfs[id] = std::move(pm);
   }
 
   auto orens = config.children("orennayar_material");
   for (auto &&oren : orens) {
-    std::shared_ptr<OrenNayar> on = std::make_shared<OrenNayar>(OrenNayar());
+    std::unique_ptr<OrenNayar> on = std::make_unique<OrenNayar>(OrenNayar());
     on->ambient_coefficient = std::stod(oren.attribute("amb_coef").value());
     on->roughness = std::stod(oren.attribute("roughness").value());
     on->specular_coefficient = std::stod(oren.attribute("spec_coef").value());
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
     on->diffuse_coefficient = std::stod(oren.attribute("dif_coef").value());
     on->rms = std::stod(oren.attribute("rms").value());
     brdfs.resize(std::max(brdfs.size(), id) + 1);
-    brdfs[id] = on;
+    brdfs[id] = std::move(on);
   }
 
   auto lts = config.children("light");
@@ -102,13 +102,13 @@ int main(int argc, char **argv) {
     mat4d_t c = mat4d_t::scale(radius);
     mat4d_t e = mat4d_t::create_translation(centre);
     mat4d_t m = c * e;
-    std::shared_ptr<InnerNode> tr =
-        std::make_shared<InnerNode>(InnerNode(&scene_hierarchy, m.inverted()));
-    std::shared_ptr<LeafNode> lf = std::make_shared<LeafNode>(
-        LeafNode(&scene_hierarchy,
-                 std::make_unique<Sphere>(Sphere(brdfs[material_id], lights))));
-    tr->children.push_back(lf);
-    scene_hierarchy.root.children.push_back(tr);
+    std::unique_ptr<InnerNode> tr =
+        std::make_unique<InnerNode>(InnerNode(&scene_hierarchy, m.inverted()));
+    std::unique_ptr<LeafNode> lf = std::make_unique<LeafNode>(LeafNode(
+        &scene_hierarchy,
+        std::make_unique<Sphere>(Sphere(brdfs[material_id].get(), lights))));
+    tr->children.push_back(std::move(lf));
+    scene_hierarchy.root.children.push_back(std::move(tr));
   }
 
   auto planes = config.children("plane");
@@ -126,13 +126,13 @@ int main(int argc, char **argv) {
           vector_t::angle(vector_t{0, 1, 0}, normal));
     }
     mat4d_t b = mat4d_t::create_translation(normal * -d);
-    std::shared_ptr<InnerNode> tr =
-        std::make_shared<InnerNode>(&scene_hierarchy, b * a);
-    std::shared_ptr<LeafNode> lf = std::make_shared<LeafNode>(
-        LeafNode(&scene_hierarchy,
-                 std::make_unique<Plane>(Plane(brdfs[material_id], lights))));
-    tr->children.push_back(lf);
-    scene_hierarchy.root.children.push_back(tr);
+    std::unique_ptr<InnerNode> tr =
+        std::make_unique<InnerNode>(&scene_hierarchy, b * a);
+    std::unique_ptr<LeafNode> lf = std::make_unique<LeafNode>(LeafNode(
+        &scene_hierarchy,
+        std::make_unique<Plane>(Plane(brdfs[material_id].get(), lights))));
+    tr->children.push_back(std::move(lf));
+    scene_hierarchy.root.children.push_back(std::move(tr));
   }
 
   auto camera = config.child("camera");

@@ -57,7 +57,7 @@ public:
   void SetRefractionIndex(double ri) {
     refraction_index = ri;
     critical_angle =
-        asin(refraction_index > 1 ? 1 / refraction_index : refraction_index);
+        asin(refraction_index < 1 ? 1 / refraction_index : refraction_index);
   }
   double GetRefractionIndex() const { return refraction_index; }
   virtual color_t Shade(vector_t normal, vector_t light_dir, vector_t view_dir,
@@ -68,9 +68,9 @@ public:
        double refraction_index)
       : transparency(transparency), specular_coefficient(specular_coefficient),
         color(color), ambient_coefficient(ambient_coefficient),
-        diffuse_coefficient(diffuse_coefficient),
-        refraction_index(refraction_index) {
-    critical_angle = asin(1 / refraction_index);
+        diffuse_coefficient(diffuse_coefficient) {
+    SetRefractionIndex(refraction_index);
+    // critical_angle = asin(1 / refraction_index);
   }
 
 private:
@@ -88,7 +88,7 @@ public:
       : BRDF(ambient_coefficient, diffuse_coefficient, specular_coefficient,
              color, transparency, refraction_index),
         specular_exponent(specular_exponent) {
-    critical_angle = asin(1 / refraction_index);
+    // critical_angle = asin(1 / refraction_index);
   }
 
   color_t Shade(vector_t normal, vector_t light_dir, vector_t view_dir,
@@ -127,7 +127,7 @@ public:
       : BRDF(ambient_coefficient, diffuse_coefficient, specular_coefficient,
              color, transparency, refraction_index),
         roughness(roughness), rms(rms) {
-    critical_angle = asin(1 / refraction_index);
+    // critical_angle = asin(1 / refraction_index);
   }
 
   color_t Shade(vector_t normal, vector_t light_dir, vector_t view_dir,
@@ -162,10 +162,10 @@ public:
 
 class Solids {
 public:
-  Solids(std::shared_ptr<BRDF> brdf, const std::vector<Light> &lights)
-      : brdf(std::move(brdf)), lights(&lights) {}
+  Solids(BRDF *brdf, const std::vector<Light> &lights)
+      : brdf(brdf), lights(&lights) {}
   virtual ~Solids() noexcept = default;
-  std::shared_ptr<BRDF> brdf;
+  BRDF *brdf;
   const std::vector<Light> *lights;
 
   bool RayIntersection(ray_t ray, SceneHierarchy *scene_hierarchy,
@@ -179,8 +179,7 @@ public:
 
 class Sphere : public Solids {
 public:
-  Sphere(std::shared_ptr<BRDF> brdf, const std::vector<Light> &lights)
-      : Solids(std::move(brdf), lights) {}
+  Sphere(BRDF *brdf, const std::vector<Light> &lights) : Solids(brdf, lights) {}
   bool RawIntersection(ray_t ray, point_t &intersection, vector_t &normal,
                        bool &inside) override {
 
@@ -197,8 +196,11 @@ public:
 
     double inclination = sqrt(inclination_squared);
 
-    inside = sqrt(pow(ray.origin.x, 2) + pow(ray.origin.y, 2) +
-                  pow(ray.origin.z, 2)) < 1.0001;
+    // inside = sqrt(pow(ray.origin.x, 2) + pow(ray.origin.y, 2) +
+    // pow(ray.origin.z, 2)) < 1.0001;
+    point_t delta_ray = ray.origin + (ray.direction * 0.001);
+    inside = sqrt(pow(delta_ray.x, 2) + pow(delta_ray.y, 2) +
+                  pow(delta_ray.z, 2)) < 1;
 
     double t;
     if (inside) {
@@ -231,8 +233,7 @@ public:
 
 class Plane : public Solids {
 public:
-  Plane(std::shared_ptr<BRDF> brdf, const std::vector<Light> &lights)
-      : Solids(brdf, lights) {}
+  Plane(BRDF *brdf, const std::vector<Light> &lights) : Solids(brdf, lights) {}
 
   bool RawIntersection(ray_t ray, point_t &intersection, vector_t &normal,
                        bool &inside) override {

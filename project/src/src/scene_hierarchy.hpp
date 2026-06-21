@@ -14,11 +14,14 @@ public:
   virtual bool RaySolidIntersection(ray_t ray, mat4d_t transformationToWorld,
                                     color_t &color, int recursionDepth,
                                     point_t &intersection) const = 0;
+  virtual ~Node() = default;
 };
 
 class InnerNode : public Node {
 public:
-  std::vector<std::shared_ptr<Node>> children;
+  std::vector<std::unique_ptr<Node>> children;
+  ~InnerNode() override = default;
+  InnerNode(InnerNode &&lhs) = default;
   InnerNode(SceneHierarchy *sceneHierarchy, mat4d_t transformation)
       : transformation(transformation) {
     sh = sceneHierarchy;
@@ -63,6 +66,8 @@ class LeafNode : public Node {
 
 public:
   LeafNode() = default;
+  LeafNode(LeafNode &&lhs) = default;
+  ~LeafNode() override = default;
   LeafNode(SceneHierarchy *sceneHierarchy, std::unique_ptr<Solids> solid)
       : solid(std::move(solid)) {
     sh = sceneHierarchy;
@@ -85,6 +90,10 @@ public:
   bool RaySceneIntersection(ray_t ray, color_t &color,
                             int recursionDepth = -1) const {
     point_t throwaway;
+    if (recursionDepth > max_recursion_depth) {
+      color = background_color;
+      return false;
+    }
     bool result = root.RaySolidIntersection(ray, mat4d_t::identity(), color,
                                             recursionDepth, throwaway);
 
